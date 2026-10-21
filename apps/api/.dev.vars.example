@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `wrangler dev`. Use `openssl rand -base64 32` for a real deployment.
+APP_SYNC_SECRET=local-dev-secret-change-me

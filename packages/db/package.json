@@ -1,0 +1,23 @@
+{
+  "name": "@collo-pro/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate:turso": "drizzle-kit migrate --config drizzle.turso.config.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@collo-pro/core": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@libsql/client": "^0.18.0",
+    "drizzle-kit": "^0.31.11"
+  }
+}

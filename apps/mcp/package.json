@@ -1,0 +1,37 @@
+{
+  "name": "collo-pro-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that saves IELTS collocation cards from your AI chat to your own collo-pro deployment",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "collo-pro-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "ielts",
+    "spaced-repetition",
+    "collocations"
+  ],
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --external:@modelcontextprotocol/sdk --external:zod \"--banner:js=#!/usr/bin/env node\"",
+    "prepublishOnly": "pnpm build",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@collo-pro/core": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@collo-pro/api": "workspace:*",
+    "@collo-pro/db": "workspace:*"
+  }
+}
