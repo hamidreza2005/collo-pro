@@ -1,6 +1,6 @@
 # collo-pro-mcp
 
-MCP server for [collo-pro](https://github.com/<you>/collo-pro). It adds one tool, `save_ielts_card`, to an MCP-capable chat client (Claude Desktop, Cursor). When you ask the model about an English phrase for IELTS, it explains it and saves a cloze card and speaking prompt to **your own** collo-pro deployment.
+MCP server for [collo-pro](https://github.com/hamidreza2005/collo-pro). It adds one tool, `save_ielts_card`, to an MCP-capable chat client (Claude Desktop, Cursor). When you ask the model about an English phrase for IELTS, it explains it and saves a cloze card and speaking prompt to **your own** collo-pro deployment.
 
 ## Setup
 

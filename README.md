@@ -63,9 +63,9 @@ npx wrangler deploy                       # builds the web app first
 
 Then add a custom domain to the Worker in the Cloudflare dashboard. You can also connect the repo with **Workers Builds** (root directory `apps/api`) so each push deploys.
 
-Once the repo is on GitHub, other learners can use the button below (replace `<you>`):
+Other learners can use this button to copy the repo into their own Cloudflare account (the GitHub repo must be public for it to work):
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/<you>/collo-pro/tree/main/apps/api)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hamidreza2005/collo-pro/tree/main/apps/api)
 
 ## Deploy to Vercel (alternate)
 

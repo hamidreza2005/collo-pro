@@ -4,6 +4,12 @@
   "description": "MCP server that saves IELTS collocation cards from your AI chat to your own collo-pro deployment",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hamidreza2005/collo-pro.git",
+    "directory": "apps/mcp"
+  },
+  "homepage": "https://github.com/hamidreza2005/collo-pro#readme",
   "bin": {
     "collo-pro-mcp": "dist/index.js"
   },
