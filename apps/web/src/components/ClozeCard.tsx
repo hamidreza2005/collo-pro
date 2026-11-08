@@ -1,5 +1,7 @@
 import type { Card } from '@collo-pro/core';
 import { clozeToPlain } from '@collo-pro/core';
+import { AnimatePresence, motion } from 'motion/react';
+import { expand, riseItem, SPRING_POP, shake, staggerList } from '../lib/motion.ts';
 import type { ClozeState } from '../lib/useCloze.ts';
 
 interface Props {
@@ -32,20 +34,32 @@ export function ClozeCard({ card, cloze }: Props) {
             if (s.type === 'text') return <span key={key}>{s.text}</span>;
             const result = results.find((r) => r.group === s.group);
             if (revealed && result) {
+              // Blanks resolve one after another in reading order.
+              const delay = 0.06 * segments.slice(0, i).filter((x) => x.type === 'blank').length;
+              const wrongTyped = !result.correct && result.typed.trim() !== '';
               return (
                 <span key={key} className="inline-flex flex-wrap items-baseline gap-1.5">
-                  {!result.correct && result.typed.trim() && (
-                    <span className="text-rose-600 line-through decoration-2 dark:text-rose-400">{result.typed}</span>
+                  {wrongTyped && (
+                    <motion.span
+                      initial={{ opacity: 0.4 }}
+                      animate={{ opacity: 1, ...shake }}
+                      className="text-rose-600 line-through decoration-2 dark:text-rose-400"
+                    >
+                      {result.typed}
+                    </motion.span>
                   )}
-                  <span
-                    className={
+                  <motion.span
+                    initial={{ opacity: 0, scale: 0.7, y: 6 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ ...SPRING_POP, delay: wrongTyped ? delay + 0.18 : delay }}
+                    className={`inline-block ${
                       result.correct
                         ? 'rounded bg-emerald-100 px-1 font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                         : 'rounded bg-amber-100 px-1 font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200'
-                    }
+                    }`}
                   >
                     {s.answer}
-                  </span>
+                  </motion.span>
                 </span>
               );
             }
@@ -63,7 +77,7 @@ export function ClozeCard({ card, cloze }: Props) {
                 placeholder={hint ?? '…'}
                 onChange={(e) => setAnswer(s.group, e.target.value)}
                 style={{ width: `${Math.max(s.answer.length, hint?.length ?? 0, 4) + 2}ch` }}
-                className="mx-0.5 border-b-2 border-indigo-400 bg-indigo-50/60 px-1.5 text-center font-sans text-xl text-indigo-900 outline-none placeholder:text-sm placeholder:text-indigo-300 focus:border-indigo-600 focus:bg-indigo-50 dark:border-indigo-500 dark:focus:bg-indigo-950/80 dark:bg-indigo-950/40 dark:text-indigo-100 dark:placeholder:text-indigo-700"
+                className="mx-0.5 border-b-2 border-indigo-400 transition-[border-color,background-color] duration-200 bg-indigo-50/60 px-1.5 text-center font-sans text-xl text-indigo-900 outline-none placeholder:text-sm placeholder:text-indigo-300 focus:border-indigo-600 focus:bg-indigo-50 dark:border-indigo-500 dark:focus:bg-indigo-950/80 dark:bg-indigo-950/40 dark:text-indigo-100 dark:placeholder:text-indigo-700"
               />
             );
           })}
@@ -72,33 +86,43 @@ export function ClozeCard({ card, cloze }: Props) {
         <button type="submit" hidden />
       </form>
 
-      {revealed && (
-        <div className="mt-7 space-y-4 border-t border-stone-200 pt-6 dark:border-stone-800">
-          <div>
-            <h2 className="text-xl font-semibold">{card.phrase}</h2>
-            <p className="mt-1 text-stone-700 dark:text-stone-300">{card.definition}</p>
-          </div>
-          {card.skeleton && (
-            <p className="text-sm">
-              <span className="font-medium text-stone-500 dark:text-stone-400">Pattern </span>
-              <span className="font-mono">{card.skeleton}</span>
-            </p>
-          )}
-          {card.collocations.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
-              {card.collocations.map((c) => (
-                <li
-                  key={c}
-                  className="rounded-md bg-stone-100 px-2 py-0.5 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300"
-                >
-                  {c}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="sr-only">Full sentence: {clozeToPlain(card.clozeSentence)}</p>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {revealed && (
+          <motion.div variants={expand} initial="initial" animate="animate" exit="exit" className="overflow-hidden">
+            <motion.div
+              variants={staggerList(0.06, 0.1)}
+              initial="initial"
+              animate="animate"
+              className="mt-7 space-y-4 border-t border-stone-200 pt-6 dark:border-stone-800"
+            >
+              <motion.div variants={riseItem}>
+                <h2 className="text-xl font-semibold">{card.phrase}</h2>
+                <p className="mt-1 text-stone-700 dark:text-stone-300">{card.definition}</p>
+              </motion.div>
+              {card.skeleton && (
+                <motion.p variants={riseItem} className="text-sm">
+                  <span className="font-medium text-stone-500 dark:text-stone-400">Pattern </span>
+                  <span className="font-mono">{card.skeleton}</span>
+                </motion.p>
+              )}
+              {card.collocations.length > 0 && (
+                <motion.ul variants={staggerList(0.04)} className="flex flex-wrap gap-1.5">
+                  {card.collocations.map((c) => (
+                    <motion.li
+                      key={c}
+                      variants={riseItem}
+                      className="rounded-md bg-stone-100 px-2 py-0.5 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                    >
+                      {c}
+                    </motion.li>
+                  ))}
+                </motion.ul>
+              )}
+              <p className="sr-only">Full sentence: {clozeToPlain(card.clozeSentence)}</p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </article>
   );
 }

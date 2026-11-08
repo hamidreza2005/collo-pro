@@ -1,9 +1,11 @@
 import { type Card, IELTS_TOPICS, topicFromSlug, topicSlug } from '@collo-pro/core';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.ts';
 import { ClozeCard } from '../components/ClozeCard.tsx';
-import { Button, ErrorNotice, Kbd, Loading, Notice } from '../components/ui.tsx';
+import { Button, DoneMark, ErrorNotice, Kbd, Loading, Notice, ProgressBar, Ticker } from '../components/ui.tsx';
+import { deckCard, fadeSwap, riseItem, staggerList } from '../lib/motion.ts';
 import { useAsync } from '../lib/useAsync.ts';
 import { useCloze } from '../lib/useCloze.ts';
 import { useHotkeys } from '../lib/useHotkeys.ts';
@@ -25,26 +27,42 @@ export function WarmupTopics() {
           Go through every card in one topic before a mock test. Your review schedule is not changed.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <motion.div
+        variants={staggerList(0.05)}
+        initial="initial"
+        animate="animate"
+        className="grid gap-3 sm:grid-cols-2"
+      >
         {IELTS_TOPICS.map((topic) => {
           const count = counts.get(topic) ?? 0;
           return (
-            <Link
-              key={topic}
-              to={`/warmup/${topicSlug(topic)}`}
-              aria-disabled={count === 0}
-              className={`rounded-xl border border-stone-200 bg-white p-4 transition-colors dark:border-stone-800 dark:bg-stone-900 ${
-                count === 0 ? 'pointer-events-none opacity-50' : 'hover:border-indigo-400 dark:hover:border-indigo-600'
-              }`}
-            >
-              <p className="font-medium">{topic}</p>
-              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                {count} card{count === 1 ? '' : 's'}
-              </p>
-            </Link>
+            <motion.div key={topic} variants={riseItem}>
+              <Link
+                to={`/warmup/${topicSlug(topic)}`}
+                aria-disabled={count === 0}
+                className={`group block rounded-xl border border-stone-200 bg-white p-4 transition-[translate,box-shadow,border-color] duration-200 ease-out dark:border-stone-800 dark:bg-stone-900 ${
+                  count === 0
+                    ? 'pointer-events-none opacity-50'
+                    : 'hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-lg hover:shadow-indigo-500/10 active:translate-y-0 motion-reduce:hover:translate-y-0 dark:hover:border-indigo-600'
+                }`}
+              >
+                <p className="flex items-center justify-between font-medium">
+                  {topic}
+                  <span
+                    aria-hidden="true"
+                    className="text-indigo-500 opacity-0 transition-[opacity,translate] duration-200 group-hover:translate-x-0.5 group-hover:opacity-100"
+                  >
+                    →
+                  </span>
+                </p>
+                <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                  {count} card{count === 1 ? '' : 's'}
+                </p>
+              </Link>
+            </motion.div>
           );
         })}
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -64,7 +82,10 @@ export function WarmupSession() {
   const card = cards[index];
   if (!card) {
     return (
-      <Notice title={cards.length ? `Warm-up done — ${cards.length} cards` : 'No cards in this topic'}>
+      <Notice
+        title={cards.length ? `Warm-up done — ${cards.length} cards` : 'No cards in this topic'}
+        icon={cards.length ? <DoneMark /> : undefined}
+      >
         <div className="mt-4 flex justify-center gap-2">
           {cards.length > 0 && (
             <Button
@@ -78,7 +99,7 @@ export function WarmupSession() {
           )}
           <Link
             to="/warmup"
-            className="rounded-lg px-4 py-2 text-sm font-medium hover:bg-stone-100 dark:hover:bg-stone-800"
+            className="rounded-lg px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100 dark:hover:bg-stone-800"
           >
             Other topics
           </Link>
@@ -89,10 +110,17 @@ export function WarmupSession() {
 
   return (
     <div>
-      <p className="mb-3 text-sm text-stone-500 dark:text-stone-400">
-        Warm-up · {topic} · {index + 1} of {cards.length}
-      </p>
-      <WarmupItem key={`${round}-${card.id}`} card={card} onNext={() => setIndex((i) => i + 1)} />
+      <div className="mb-4 space-y-2">
+        <p className="text-sm text-stone-500 dark:text-stone-400">
+          Warm-up · {topic} · <Ticker value={index + 1} /> of {cards.length}
+        </p>
+        <ProgressBar value={index / cards.length} className="bg-emerald-500" />
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={`${round}-${card.id}`} variants={deckCard} initial="initial" animate="animate" exit="exit">
+          <WarmupItem card={card} onNext={() => setIndex((i) => i + 1)} />
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
@@ -100,29 +128,43 @@ export function WarmupSession() {
 function WarmupItem({ card, onNext }: { card: Card; onNext: () => void }) {
   const cloze = useCloze(card);
   const navigate = useNavigate();
+  // Off while the card animates out, so pressing Space twice can't skip a card.
+  const isPresent = useIsPresent();
   useHotkeys(
     cloze.revealed
       ? { Space: onNext, Enter: onNext, ArrowRight: onNext, s: () => navigate(`/speak/${card.id}`) }
       : { Space: cloze.reveal },
+    isPresent,
   );
 
   return (
     <div className="space-y-5">
       <ClozeCard card={card} cloze={cloze} />
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-stone-500 dark:text-stone-400">
-          {cloze.revealed ? (
-            <>
-              <Kbd>Space</Kbd> next · <Kbd>S</Kbd> speak
-            </>
-          ) : (
-            <>
-              <Kbd>Enter</Kbd> or <Kbd>Space</Kbd> to check
-            </>
-          )}
-        </p>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p
+            key={cloze.revealed ? 'next' : 'check'}
+            variants={fadeSwap}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="text-sm text-stone-500 dark:text-stone-400"
+          >
+            {cloze.revealed ? (
+              <>
+                <Kbd>Space</Kbd> next · <Kbd>S</Kbd> speak
+              </>
+            ) : (
+              <>
+                <Kbd>Enter</Kbd> or <Kbd>Space</Kbd> to check
+              </>
+            )}
+          </motion.p>
+        </AnimatePresence>
         {cloze.revealed ? (
-          <Button onClick={onNext}>Next</Button>
+          <Button onClick={onNext} disabled={!isPresent}>
+            Next
+          </Button>
         ) : (
           <Button onClick={cloze.reveal}>{cloze.attempted ? 'Check' : 'Reveal'}</Button>
         )}
