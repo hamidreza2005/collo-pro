@@ -13,9 +13,11 @@
   "d1_databases": [
     {
       "binding": "DB",
+      // No database_id on purpose: wrangler finds the database by this name in whichever account you
+      // deploy to (and creates it on first deploy if it doesn't exist), so nothing account-specific is committed.
       "database_name": "collo-pro",
-      // Replace with the id printed by `wrangler d1 create collo-pro`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Only names the local dev database (wrangler dev / --local). Not a real Cloudflare id.
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../../packages/db/migrations"
     }
   ],

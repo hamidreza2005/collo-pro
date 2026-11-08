@@ -15,7 +15,7 @@
     "format": "biome check --write .",
     "db:generate": "pnpm --filter @collo-pro/db generate",
     "db:migrate:local": "pnpm --filter @collo-pro/api db:migrate:local",
-    "deploy:cf": "pnpm --filter @collo-pro/api deploy",
+    "deploy:cf": "pnpm --filter @collo-pro/api run deploy",
     "build:vercel": "node scripts/build-vercel.mjs"
   },
   "devDependencies": {

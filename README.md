@@ -56,17 +56,25 @@ After changing `packages/db/src/schema.ts`, run `pnpm db:generate` to create a n
 
 One Worker serves the SPA as static assets and handles `/api/*`. Same origin, so no CORS. The Workers free plan allows commercial use.
 
+Nothing account-specific is committed: `wrangler.jsonc` names the database (`collo-pro`) but has no `database_id`, so wrangler looks it up by name in whichever account you deploy to. Secrets live in Cloudflare, not in the repo.
+
 ```bash
 cd apps/api
 npx wrangler login
-npx wrangler d1 create collo-pro          # copy the database_id into wrangler.jsonc
+npx wrangler d1 create collo-pro --no-update-config      # once; keeps the id out of wrangler.jsonc
 npx wrangler d1 migrations apply collo-pro --remote
-openssl rand -base64 32                   # your APP_SYNC_SECRET
+pnpm --filter @collo-pro/api run deploy                 # builds the web app, then deploys
+openssl rand -base64 32                                  # your APP_SYNC_SECRET
 npx wrangler secret put APP_SYNC_SECRET
-openssl rand -hex 32                      # your MCP_URL_KEY, for chat-app connectors
+openssl rand -hex 32                                     # your MCP_URL_KEY, for chat-app connectors
 npx wrangler secret put MCP_URL_KEY
-npx wrangler deploy                       # builds the web app first
 ```
+
+The app answers with errors until both secrets are set. Secrets take effect right away, with no redeploy. To update the app later, run the deploy command again (and `migrations apply` first when a change adds a migration).
+
+To deploy without the browser login (for example from CI), set `CLOUDFLARE_API_TOKEN` (a token with Workers and D1 edit rights) and `CLOUDFLARE_ACCOUNT_ID` in the environment instead of running `wrangler login`.
+
+`preview_database_id` in `wrangler.jsonc` is not a Cloudflare id. It only names the local database that `wrangler dev` uses.
 
 Then add a custom domain to the Worker in the Cloudflare dashboard. You can also connect the repo with **Workers Builds** (root directory `apps/api`) so each push deploys.
 
