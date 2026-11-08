@@ -40,6 +40,7 @@ describe('helpers', () => {
   it('round-trips topic slugs', () => {
     expect(topicSlug('Work, Business & Leadership')).toBe('work-business-leadership');
     expect(topicFromSlug('environment-global-issues')).toBe('Environment & Global Issues');
+    expect(topicFromSlug('miscellaneous')).toBe('Miscellaneous');
   });
 
   it('handles dates across month and leap years', () => {

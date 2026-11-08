@@ -61,3 +61,11 @@ export function pickMimeType(): string | undefined {
     'audio/ogg;codecs=opus',
   ].find((t) => MediaRecorder.isTypeSupported(t));
 }
+
+/** Removes every recording of a card, e.g. after the card is deleted. */
+export async function deleteRecordingsForCard(cardId: string) {
+  const database = await db();
+  const tx = database.transaction('recordings', 'readwrite');
+  for (const key of await tx.store.index('byCard').getAllKeys(cardId)) await tx.store.delete(key);
+  await tx.done;
+}

@@ -35,7 +35,7 @@ describe('save_ielts_card', () => {
   it('lists the tool with a JSON schema for every field', async () => {
     const { client } = await connect('right');
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['save_ielts_card']);
+    expect(tools.map((t) => t.name)).toEqual(['save_ielts_card', 'save_ielts_cards']);
     const schema = tools[0]?.inputSchema;
     expect(schema?.required).toEqual(
       expect.arrayContaining(['phrase', 'definition', 'clozeSentence', 'ieltsTopic', 'speakingPrompt']),
@@ -77,5 +77,23 @@ describe('save_ielts_card', () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
     const result = await client.callTool({ name: 'save_ielts_card', arguments: card });
     expect(text(result)).toMatch(/^Network error: could not reach https:\/\/collo.test/);
+  });
+
+  it('saves a batch through the bulk API', async () => {
+    const { client, repo } = await connect('right');
+    const result = await client.callTool({
+      name: 'save_ielts_cards',
+      arguments: { cards: [card, { ...card, phrase: 'digital divide', ieltsTopic: 'Technology & Media' }] },
+    });
+    expect(result.isError).toBe(false);
+    expect(result.structuredContent).toMatchObject({ summary: { created: 2, updated: 0, failed: 0 } });
+    expect(await repo.list()).toHaveLength(2);
+  });
+
+  it('explains a bad token on a batch', async () => {
+    const { client } = await connect('wrong');
+    const result = await client.callTool({ name: 'save_ielts_cards', arguments: { cards: [card] } });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/Bad token/);
   });
 });

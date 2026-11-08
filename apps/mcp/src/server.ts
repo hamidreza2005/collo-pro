@@ -1,40 +1,20 @@
-import { CardInputSchema, cardContentShape, IELTS_TOPICS, localToday } from '@collo-pro/core';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { type SyncConfig, saveCard } from './client.ts';
+import { localToday } from '@collo-pro/core';
+import { createCardServer, SERVER_VERSION } from '@collo-pro/mcp-tool';
+import { type SyncConfig, saveCard, saveCards } from './client.ts';
 
-export const VERSION = '0.1.0';
+export const VERSION = SERVER_VERSION;
 
+/** stdio server for coding agents and desktop apps. Cards go to the deployment's API. */
 export function createServer(config: SyncConfig) {
-  const server = new McpServer({ name: 'collo-pro', version: VERSION });
-
-  server.registerTool(
-    'save_ielts_card',
-    {
-      title: 'Save IELTS card',
-      description:
-        'Save an English phrase, idiom or collocation as a spaced-repetition cloze card and speaking drill in the ' +
-        "user's collo-pro app. Call this after explaining a phrase the user asked about for IELTS. Saving a phrase " +
-        `that already exists updates its content and keeps its review progress. Topics: ${IELTS_TOPICS.join(' | ')}.`,
-      inputSchema: cardContentShape,
-    },
-    async (input) => {
-      const parsed = CardInputSchema.safeParse(input);
-      if (!parsed.success) {
-        const message = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
-        return { isError: true, content: [{ type: 'text', text: `Validation error: ${message}` }] };
-      }
-      const { today: _ignored, ...card } = parsed.data;
+  // The user's local date, so a new card is due today in their timezone.
+  return createCardServer({
+    save: async (card) => {
       const result = await saveCard(config, card, localToday());
-      if (!result.ok) return { isError: true, content: [{ type: 'text', text: result.message }] };
-
-      const verb = result.data.status === 'created' ? 'Created' : 'Updated';
-      const note = result.data.status === 'updated' ? ' (review progress kept)' : ' (due for review today)';
-      return {
-        content: [{ type: 'text', text: `${verb} card ${result.data.cardId} for "${card.phrase}"${note}.` }],
-        structuredContent: { cardId: result.data.cardId, status: result.data.status },
-      };
+      return result.ok ? { ok: true, cardId: result.data.cardId, status: result.data.status } : result;
     },
-  );
-
-  return server;
+    saveMany: async (cards) => {
+      const result = await saveCards(config, cards, localToday());
+      return result.ok ? { ok: true, response: result.data } : result;
+    },
+  });
 }

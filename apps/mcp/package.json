@@ -1,6 +1,6 @@
 {
   "name": "collo-pro-mcp",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "MCP server that saves IELTS collocation cards from your AI chat to your own collo-pro deployment",
   "type": "module",
   "license": "MIT",
@@ -38,6 +38,7 @@
     "@collo-pro/core": "workspace:*",
     "@types/node": "^24.0.0",
     "@collo-pro/api": "workspace:*",
-    "@collo-pro/db": "workspace:*"
+    "@collo-pro/db": "workspace:*",
+    "@collo-pro/mcp-tool": "workspace:*"
   }
 }

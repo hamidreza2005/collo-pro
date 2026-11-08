@@ -33,7 +33,11 @@ export function Review() {
         icon={done > 0 ? <DoneMark /> : undefined}
       >
         <p>
-          Ask your AI chat about a phrase to add cards, or practise a topic in{' '}
+          Ask your AI chat about a phrase,{' '}
+          <Link className="text-indigo-600 underline dark:text-indigo-400" to="/cards/new">
+            add a card by hand
+          </Link>
+          , or practise a topic in{' '}
           <Link className="text-indigo-600 underline dark:text-indigo-400" to="/warmup">
             warm-up
           </Link>

@@ -4,6 +4,7 @@ import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { setSecret, useSecret } from './auth.ts';
 import { Notice } from './components/ui.tsx';
 import { page, SPRING } from './lib/motion.ts';
+import { EditCardPage, NewCardPage } from './routes/CardEditor.tsx';
 import { Library } from './routes/Library.tsx';
 import { Review } from './routes/Review.tsx';
 import { Speak } from './routes/Speak.tsx';
@@ -96,6 +97,8 @@ function Shell() {
               <Route path="/warmup" element={<WarmupTopics />} />
               <Route path="/warmup/:slug" element={<WarmupSession />} />
               <Route path="/cards" element={<Library />} />
+              <Route path="/cards/new" element={<NewCardPage />} />
+              <Route path="/cards/:id/edit" element={<EditCardPage />} />
               <Route path="/speak/:id" element={<Speak />} />
               <Route path="*" element={<Notice title="Page not found" />} />
             </Routes>

@@ -120,3 +120,78 @@ describe('review flow', () => {
     expect((await post(`/api/cards/${cardId}/review`, { grade: 2, today: '2026-10-21' })).status).toBe(400);
   });
 });
+
+describe('manual card management', () => {
+  it('POST ?ifExists=fail returns 409 with the existing id', async () => {
+    const { post } = await setup();
+    const { cardId } = await read(await post('/api/cards', card));
+    const res = await post('/api/cards?ifExists=fail', { ...card, phrase: 'Mean Streak' });
+    expect(res.status).toBe(409);
+    expect(await read(res)).toMatchObject({ success: false, error: 'conflict', existingId: cardId });
+    expect((await post('/api/cards?ifExists=fail', { ...card, phrase: 'new phrase' })).status).toBe(201);
+  });
+
+  it('PUT edits a card and DELETE removes it', async () => {
+    const { app, post, get } = await setup();
+    const { cardId } = await read(await post('/api/cards', card));
+    const { today: _t, ...content } = card;
+    const put = (id: string, body: unknown) =>
+      app.request(`/api/cards/${id}`, { method: 'PUT', headers: json, body: JSON.stringify(body) });
+
+    const edited = await put(cardId, { ...content, definition: 'Edited.', ieltsTopic: 'Miscellaneous' });
+    expect(edited.status).toBe(200);
+    expect((await read(edited)).card).toMatchObject({ definition: 'Edited.', ieltsTopic: 'Miscellaneous' });
+    expect((await put(cardId, { ...content, clozeSentence: 'no blank' })).status).toBe(400);
+    expect((await put('crd_missing', content)).status).toBe(404);
+
+    const other = await read(await post('/api/cards', { ...card, phrase: 'other' }));
+    expect((await put(other.cardId, content)).status).toBe(409);
+
+    const del = () => app.request(`/api/cards/${cardId}`, { method: 'DELETE', headers: auth });
+    expect((await del()).status).toBe(200);
+    expect((await del()).status).toBe(404);
+    expect((await get(`/api/cards/${cardId}`)).status).toBe(404);
+  });
+
+  it('requires the token for PUT and DELETE', async () => {
+    const { app } = await setup();
+    expect((await app.request('/api/cards/x', { method: 'DELETE' })).status).toBe(401);
+    expect((await app.request('/api/cards/x', { method: 'PUT', body: '{}' })).status).toBe(401);
+  });
+});
+
+describe('POST /api/cards/bulk', () => {
+  it('saves valid cards and reports bad or repeated ones by index', async () => {
+    const { post, get } = await setup();
+    const { today: _t, ...content } = card;
+    await post('/api/cards', card);
+    const res = await post('/api/cards/bulk', {
+      today: '2026-10-21',
+      cards: [
+        { ...content, phrase: 'digital divide' },
+        { ...content, phrase: 'Mean Streak', definition: 'Updated in bulk.' },
+        { phrase: 'incomplete' },
+        { ...content, phrase: 'DIGITAL DIVIDE', ieltsTopic: 'Technology & Media' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body.summary).toEqual({ created: 1, updated: 1, failed: 2 });
+    expect(body.results.map((r: { status: string }) => r.status)).toEqual([
+      'duplicate',
+      'updated',
+      'invalid',
+      'created',
+    ]);
+
+    const all = await read(await get('/api/cards'));
+    expect(all.cards.map((c: { phrase: string }) => c.phrase).sort()).toEqual(['DIGITAL DIVIDE', 'Mean Streak']);
+  });
+
+  it('rejects an empty or oversized batch', async () => {
+    const { post } = await setup();
+    expect((await post('/api/cards/bulk', { cards: [] })).status).toBe(400);
+    expect((await post('/api/cards/bulk', { cards: Array.from({ length: 51 }, () => ({})) })).status).toBe(400);
+    expect((await post('/api/cards/bulk', { cards: [card] }, { 'Content-Type': 'application/json' })).status).toBe(401);
+  });
+});

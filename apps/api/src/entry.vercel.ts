@@ -1,5 +1,6 @@
 import { makeDrizzleRepo } from '@collo-pro/db';
 import { createClient } from '@libsql/client/web';
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/cfworker';
 import { drizzle } from 'drizzle-orm/libsql/web';
 import { makeApp } from './app.ts';
 
@@ -13,6 +14,8 @@ function getApp() {
     ),
     secret: process.env.APP_SYNC_SECRET ?? '',
     allowedOrigin: process.env.ALLOWED_ORIGIN || undefined,
+    mcpKey: process.env.MCP_URL_KEY,
+    mcpValidator: new CfWorkerJsonSchemaValidator(),
   });
   return app;
 }

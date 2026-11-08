@@ -2,17 +2,21 @@
 
 Turn the vocabulary you discuss with an AI chat into cloze cards and speaking drills, scheduled with spaced repetition. Built for IELTS candidates aiming for Band 7.5–9.0.
 
-You ask an MCP-capable chat client (Claude Desktop, Cursor) about a phrase. The model explains it and calls the local `save_ielts_card` tool, which sends a card to **your own** deployment. The web app then quizzes you on it.
+You ask a chat app (Claude.ai, ChatGPT, Claude Desktop, Cursor…) about a phrase. The model explains it and calls the `save_ielts_card` tool, which saves a card to **your own** deployment. The web app then quizzes you on it. You can also add and edit cards by hand.
 
 - **Review** — cloze cards with SM-2 scheduling, multi-blank support and keyboard shortcuts
 - **Speaking** — 10-second prep, 60-second recording, playback. Audio stays in your browser (IndexedDB, last 3 per card)
 - **Warm-up** — go through one IELTS topic outside the schedule, without changing it
+- **Library** — add, edit and delete cards by hand, with a live preview of the blanks
+- **Two ways in for chat apps** — a hosted MCP endpoint for chat-app connectors, and an npm package for desktop apps and coding agents
 - **Self-hosted** — one learner per deployment, free tier, no paid AI API
 
 ```
-Chat client ──tool call──▶ collo-pro-mcp (local) ──POST /api/cards──▶ Worker (Hono API + SPA) ──▶ D1
-                                                                  ▲
-                                         Browser (review, speaking)┘     recordings ──▶ IndexedDB
+Claude.ai / ChatGPT connector ──▶ /api/mcp/<key> ─┐
+                                                   ├──▶ Worker (Hono API + SPA) ──▶ D1
+Desktop app / agent ──▶ collo-pro-mcp (npx) ──────┤
+                                                   │
+Browser (review, speaking, library) ──────────────┘      recordings ──▶ IndexedDB
 ```
 
 ## Repository
@@ -21,9 +25,10 @@ Chat client ──tool call──▶ collo-pro-mcp (local) ──POST /api/cards
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `packages/core`            | SM-2, cloze parser, answer check, Zod schemas, `CardRepo` interface. No platform imports                         |
 | `packages/db`              | Drizzle schema, migrations, `makeDrizzleRepo(db)` for D1 and libSQL/Turso                                        |
+| `packages/mcp-tool`        | The `save_ielts_card` MCP tool, shared by the hosted endpoint and the npm package                                |
 | `apps/api`                 | `makeApp(deps)` Hono app + Cloudflare entry (`src/entry.cloudflare.ts`) and Vercel entry (`src/entry.vercel.ts`) |
 | `apps/web`                 | Vite + React + Tailwind SPA                                                                                      |
-| `apps/mcp`                 | `collo-pro-mcp`, the stdio MCP server published to npm                                                           |
+| `apps/mcp`                 | `collo-pro-mcp`, the stdio MCP server for desktop apps and agents, published to npm                              |
 | `scripts/build-vercel.mjs` | Builds a Vercel deployment with the Build Output API                                                             |
 
 ## Local development
@@ -37,7 +42,7 @@ pnpm db:migrate:local
 pnpm dev
 ```
 
-`pnpm dev` runs `wrangler dev` (API + built SPA on http://localhost:8787) and Vite with hot reload on http://localhost:5173 (proxies `/api` to the Worker). The local secret is in `.dev.vars`.
+`pnpm dev` runs `wrangler dev` (API + built SPA on http://localhost:8787) and Vite with hot reload on http://localhost:5173 (proxies `/api` to the Worker). The local secret and MCP key are in `.dev.vars`; the local MCP endpoint is `http://localhost:8787/api/mcp/<MCP_URL_KEY>`. Restart `pnpm dev` after editing `.dev.vars`.
 
 ```bash
 pnpm test        # unit + API + MCP tests
@@ -58,6 +63,8 @@ npx wrangler d1 create collo-pro          # copy the database_id into wrangler.j
 npx wrangler d1 migrations apply collo-pro --remote
 openssl rand -base64 32                   # your APP_SYNC_SECRET
 npx wrangler secret put APP_SYNC_SECRET
+openssl rand -hex 32                      # your MCP_URL_KEY, for chat-app connectors
+npx wrangler secret put MCP_URL_KEY
 npx wrangler deploy                       # builds the web app first
 ```
 
@@ -70,6 +77,7 @@ Other learners can use this button to copy the repo into their own Cloudflare ac
 ## Deploy to Vercel (alternate)
 
 The Vercel Hobby plan is for personal, non-commercial use only.
+
 1. Create a Turso database and apply the migrations:
 
    ```bash
@@ -79,7 +87,7 @@ The Vercel Hobby plan is for personal, non-commercial use only.
    pnpm --filter @collo-pro/db migrate:turso
    ```
 2. Import the repo in Vercel with the **repo root** as the root directory. `vercel.json` sets the build command to `pnpm build:vercel`, which writes `.vercel/output` (static SPA + an Edge Function for `/api/*`).
-3. Set `TURSO_URL`, `TURSO_TOKEN` and `APP_SYNC_SECRET` as environment variables and deploy.
+3. Set `TURSO_URL`, `TURSO_TOKEN`, `APP_SYNC_SECRET` and `MCP_URL_KEY` as environment variables and deploy.
 
 Each deployment has its own database. If one database must serve both hosts, use Turso on both.
 
@@ -88,9 +96,76 @@ Each deployment has its own database. If one database must serve both hosts, use
 - Build the web app with `VITE_API_URL=https://api.yourdomain.com` and deploy `apps/web/dist` (for example to Cloudflare Pages). Add the API origin to `connect-src` in `apps/web/public/_headers`.
 - Deploy the API Worker and set `ALLOWED_ORIGIN=https://app.yourdomain.com` (a Worker variable), which turns on CORS for that origin only.
 
-## Connect your chat client
+## Connect your chat app
 
-See [apps/mcp/README.md](apps/mcp/README.md) for the MCP config and the suggested custom instruction. Use your deployment URL as `COLLO_API_URL` and your `APP_SYNC_SECRET` as `COLLO_SYNC_SECRET`.
+### Chat apps with connectors (Claude.ai, ChatGPT)
+
+Your connector URL is:
+
+```
+https://<your-domain>/api/mcp/<MCP_URL_KEY>
+```
+
+- **Claude.ai:** Settings → Connectors → Add custom connector. Paste the URL, leave the OAuth fields empty, and save. Then turn the connector on in a chat (the tools menu under the message box).
+- **ChatGPT:** add it as a custom MCP connector (developer mode), with no authentication.
+- **Claude Code:** `claude mcp add --transport http collo-pro <url>`.
+
+The key in the URL is the only credential, so treat the whole URL like a password. It can only save cards; it can't read, change or delete anything. To revoke it, set a new `MCP_URL_KEY` and update the connector. The chat app's servers must reach the URL, so `localhost` won't work: deploy first (or use a tunnel such as `cloudflared tunnel --url http://localhost:8787` while testing).
+
+The server sends the model a short instruction to save phrases you ask about. You can make that stronger in your chat app's custom instructions:
+
+> When I ask about an English word, idiom or collocation for IELTS, explain its nuance and usage, then call `save_ielts_card` with all fields.
+
+### Desktop apps and coding agents (stdio)
+
+Claude Desktop, Cursor and similar apps can also run the `collo-pro-mcp` npm package locally. See [apps/mcp/README.md](apps/mcp/README.md). It uses your deployment URL as `COLLO_API_URL` and your `APP_SYNC_SECRET` as `COLLO_SYNC_SECRET`.
+
+## Card structure
+
+**One card = one phrase, with one meaning and one example sentence.** The phrase is the card's unique key: saving the same phrase again (in any letter case) replaces the card's content but keeps its review progress. So if a phrase has two meanings, the card teaches the one you choose.
+
+| Field            | Required | What it holds                                                                                                                          |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `phrase`         | Yes      | The word, idiom or collocation in base form, e.g. `take the plunge`. Unique per deployment                                             |
+| `definition`     | Yes      | One clear definition of the one meaning this card teaches                                                                              |
+| `clozeSentence`  | Yes      | **One** example sentence with the phrase wrapped as `{{c1::...}}`. You type the wrapped words in review. Extra blanks: `{{c2::of}}`     |
+| `ieltsTopic`     | Yes      | One of the topics below                                                                                                                |
+| `speakingPrompt` | Yes      | One IELTS Speaking Part 2/3 question that invites using the phrase                                                                     |
+| `partOfSpeech`   | No       | e.g. `idiom`, `phrasal verb`, `adjective + noun`                                                                                       |
+| `skeleton`       | No       | Usage pattern, e.g. `to take the plunge (and do sth)`                                                                                  |
+| `collocations`   | No       | List of short word partnerships, e.g. `["finally take the plunge"]`                                                                    |
+| `clozeHint`      | No       | Up to 4 words shown inside the first blank                                                                                             |
+
+The app adds the review fields itself (`id`, repetitions, interval, ease, next review date, timestamps); chatbots never send them.
+
+A complete card:
+
+```json
+{
+  "phrase": "take the plunge",
+  "definition": "To finally do something important or risky after thinking about it for a long time.",
+  "clozeSentence": "After years of hesitation, she decided to {{c1::take the plunge}} and launch her own business.",
+  "ieltsTopic": "Work, Business & Leadership",
+  "speakingPrompt": "Describe a time when you made a big decision after hesitating for a long time.",
+  "partOfSpeech": "idiom",
+  "skeleton": "to take the plunge (and do sth)",
+  "collocations": ["finally take the plunge", "take the plunge into business", "decide to take the plunge"],
+  "clozeHint": "commit to a risk"
+}
+```
+
+Chatbots learn this format from the MCP server itself: every field has a description with rules, and both tool descriptions include this example. The rules live in `packages/core/src/schema.ts` (`cardContentShape` and `EXAMPLE_CARD`), so the API, the web form and the MCP tools always agree.
+
+### MCP tools
+
+| Tool               | What it does                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `save_ielts_card`  | Saves one card                                                                                                                                  |
+| `save_ielts_cards` | Saves up to 50 cards in one call (`{ "cards": [card, card, …] }`). Reports each item as created, updated or not saved; a repeated phrase keeps the later item |
+
+## Topics
+
+People & Personality · Work, Business & Leadership · Education & Learning · Environment & Global Issues · Technology & Media · Society & Culture · Miscellaneous
 
 ## API
 
@@ -99,18 +174,24 @@ Every route is under `/api` and needs `Authorization: Bearer <APP_SYNC_SECRET>`,
 | Method | Path                                       | Purpose                                                                                           |
 | ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | POST   | `/api/cards`                               | Create a card (201), or update it if the phrase exists, keeping SRS state (200). Optional `today` |
+| POST   | `/api/cards/bulk`                          | `{ "cards": [...up to 50], "today"? }`. Saves each valid card; returns a per-item result and a summary |
+| POST   | `/api/cards?ifExists=fail`                 | Create only; 409 with `existingId` if the phrase exists (used by the Add form)                    |
+| PUT    | `/api/cards/:id`                           | Replace a card's content, keeping SRS state. 409 if another card has the new phrase               |
+| DELETE | `/api/cards/:id`                           | Delete a card                                                                                     |
 | GET    | `/api/cards/due?today=YYYY-MM-DD[&topic=]` | Cards due on or before `today`, oldest first                                                      |
 | GET    | `/api/cards[?topic=]`                      | All cards, optionally one topic                                                                   |
 | GET    | `/api/cards/:id`                           | One card                                                                                          |
 | POST   | `/api/cards/:id/review`                    | `{ "grade": 0 \| 3 \| 4 \| 5, "today": "YYYY-MM-DD" }` → runs SM-2, returns the new schedule      |
 | GET    | `/api/health`                              | Liveness check                                                                                    |
+| POST   | `/api/mcp/<MCP_URL_KEY>`                   | MCP Streamable HTTP endpoint (stateless) for chat-app connectors. No bearer token; 404 if off     |
 
-Errors: `{ "success": false, "error": "<code>", "message": "<text>" }` with 400, 401, 404, 429 or 500.
+Errors: `{ "success": false, "error": "<code>", "message": "<text>" }` with 400, 401, 404, 409, 429 or 500.
 
 ## Security
 
 - One secret, `APP_SYNC_SECRET` (at least 32 random bytes), protects a deployment. Never commit it.
-- Tokens are compared in constant time (Hono `bearerAuth`).
+- A separate key, `MCP_URL_KEY` (at least 32 characters), turns on the connector endpoint. It only allows saving cards (one or in bulk), so a leaked connector URL can't read or delete your library. URLs show up in request logs, so rotate the key if you share logs.
+- Tokens and the MCP key are compared in constant time.
 - The web app keeps the secret in `localStorage`. A strict Content-Security-Policy (no inline scripts, `connect-src 'self'`) is sent by both hosts.
 - On Cloudflare, `/api/*` is rate-limited to 60 requests per minute per IP.
 - Recordings never leave the device.

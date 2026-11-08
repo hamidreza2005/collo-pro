@@ -5,6 +5,7 @@ export const IELTS_TOPICS = [
   'Environment & Global Issues',
   'Technology & Media',
   'Society & Culture',
+  'Miscellaneous',
 ] as const;
 
 export type IeltsTopic = (typeof IELTS_TOPICS)[number];

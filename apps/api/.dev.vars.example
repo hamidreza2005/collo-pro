@@ -1,2 +1,5 @@
 # Copy to .dev.vars for `wrangler dev`. Use `openssl rand -base64 32` for a real deployment.
 APP_SYNC_SECRET=local-dev-secret-change-me
+# Turns on the chat-connector MCP endpoint at /api/mcp/<MCP_URL_KEY>. At least 32 characters.
+# Use `openssl rand -hex 32` for a real deployment.
+MCP_URL_KEY=local-dev-mcp-key-0123456789abcdef0123

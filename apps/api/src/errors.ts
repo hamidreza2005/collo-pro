@@ -6,6 +6,12 @@ import { ZodError } from 'zod';
 
 export class NotFoundError extends Error {}
 
+export class ConflictError extends Error {
+  constructor(readonly existingId: string) {
+    super('A card with this phrase already exists');
+  }
+}
+
 export function errorBody(error: ApiError['error'], message: string): ApiError {
   return { success: false, error, message };
 }
@@ -21,6 +27,9 @@ export function handleError(err: Error, c: Context) {
   }
   if (err instanceof SyntaxError) return send(c, 400, 'validation_error', 'Request body is not valid JSON');
   if (err instanceof NotFoundError) return send(c, 404, 'not_found', err.message);
+  if (err instanceof ConflictError) {
+    return c.json({ ...errorBody('conflict', err.message), existingId: err.existingId }, 409);
+  }
   if (err instanceof HTTPException) {
     if (err.status === 401) return send(c, 401, 'unauthorized', 'Missing or invalid bearer token');
     if (err.status === 429) return send(c, 429, 'rate_limited', 'Too many requests, try again in a minute');
