@@ -16,6 +16,7 @@
     "db:generate": "pnpm --filter @collo-pro/db generate",
     "db:migrate:local": "pnpm --filter @collo-pro/api db:migrate:local",
     "deploy:cf": "pnpm --filter @collo-pro/api run deploy",
+    "deploy:ci": "pnpm --filter @collo-pro/api run db:migrate:remote && pnpm --filter @collo-pro/api run deploy",
     "build:vercel": "node scripts/build-vercel.mjs"
   },
   "devDependencies": {

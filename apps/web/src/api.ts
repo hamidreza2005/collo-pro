@@ -1,4 +1,13 @@
-import type { ApiError, Card, CardInput, Grade, IeltsTopic, SaveCardResponse, SrsUpdate } from '@collo-pro/core';
+import type {
+  ApiError,
+  Card,
+  CardInput,
+  ConnectorInfo,
+  Grade,
+  IeltsTopic,
+  SaveCardResponse,
+  SrsUpdate,
+} from '@collo-pro/core';
 import { localToday } from '@collo-pro/core';
 import { getSecret, setSecret } from './auth.ts';
 
@@ -46,6 +55,7 @@ export const api = {
     request<{ cards: Card[] }>(`/cards/due?today=${localToday()}&${topicQuery(topic)}`).then((r) => r.cards),
   list: (topic?: IeltsTopic) => request<{ cards: Card[] }>(`/cards?${topicQuery(topic)}`).then((r) => r.cards),
   get: (id: string) => request<{ card: Card }>(`/cards/${encodeURIComponent(id)}`).then((r) => r.card),
+  connector: () => request<ConnectorInfo>('/connector'),
   /** Fails with a 409 RequestError if the phrase already exists. */
   create: (card: CardInput) =>
     request<SaveCardResponse>('/cards?ifExists=fail', {

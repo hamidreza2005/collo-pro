@@ -15,9 +15,15 @@ const card = {
   speakingPrompt: 'Describe a big decision you made.',
 };
 
-async function setup(mcpKey: string | undefined = KEY) {
+/** Pass null for a deployment with no MCP_URL_KEY. */
+async function setup(mcpKey: string | null = KEY) {
   const { repo } = await makeTestRepo();
-  const app = makeApp({ repo, secret: 'secret', mcpKey, mcpValidator: new CfWorkerJsonSchemaValidator() });
+  const app = makeApp({
+    repo,
+    secret: 'secret',
+    mcpKey: mcpKey ?? undefined,
+    mcpValidator: new CfWorkerJsonSchemaValidator(),
+  });
   const connect = async (key: string) => {
     const client = new Client({ name: 'test', version: '1' });
     const transport = new StreamableHTTPClientTransport(new URL(`https://collo.test/api/mcp/${key}`), {
@@ -59,7 +65,7 @@ describe('hosted MCP endpoint', () => {
     const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' };
     expect((await (await setup()).app.request(`/api/mcp/${'x'.repeat(40)}`, init)).status).toBe(404);
     expect((await (await setup('short-key')).app.request('/api/mcp/short-key', init)).status).toBe(404);
-    expect((await (await setup(undefined)).app.request('/api/mcp/undefined', init)).status).toBe(404);
+    expect((await (await setup(null)).app.request('/api/mcp/undefined', init)).status).toBe(404);
   });
 
   it('does not accept the MCP key as an API token', async () => {
@@ -118,5 +124,28 @@ describe('hosted MCP endpoint', () => {
     expect(items?.required).toEqual(
       expect.arrayContaining(['phrase', 'definition', 'clozeSentence', 'ieltsTopic', 'speakingPrompt']),
     );
+  });
+
+  it('GET /api/connector gives the owner the full URL, and nobody else', async () => {
+    const { app } = await setup();
+    const auth = { headers: { Authorization: 'Bearer secret' } };
+    const res = await app.request('https://collo.example.com/api/connector', auth);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({
+      success: true,
+      enabled: true,
+      url: `https://collo.example.com/api/mcp/${KEY}`,
+    });
+    expect((await app.request('/api/connector')).status).toBe(401);
+    expect((await app.request('/api/connector', { headers: { Authorization: `Bearer ${KEY}` } })).status).toBe(401);
+  });
+
+  it('GET /api/connector says why the connector is off', async () => {
+    const auth = { headers: { Authorization: 'Bearer secret' } };
+    const missing = await (await setup(null)).app.request('/api/connector', auth);
+    expect(await missing.json()).toEqual({ success: true, enabled: false, reason: 'missing', minLength: 32 });
+    const short = await (await setup('too-short')).app.request('/api/connector', auth);
+    expect(await short.json()).toMatchObject({ enabled: false, reason: 'too_short' });
   });
 });

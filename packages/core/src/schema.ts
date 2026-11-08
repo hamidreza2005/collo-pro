@@ -148,6 +148,11 @@ export interface ApiError {
   message: string;
 }
 
+/** GET /api/connector: the chat-app connector URL, for the web app's Connect page. */
+export type ConnectorInfo =
+  | { success: true; enabled: true; url: string }
+  | { success: true; enabled: false; reason: 'missing' | 'too_short'; minLength: number };
+
 export interface SaveCardResponse {
   success: true;
   cardId: string;

@@ -6,6 +6,7 @@ import {
   CardInputSchema,
   type CardRepo,
   CardUpdateSchema,
+  type ConnectorInfo,
   DateSchema,
   prepareBulk,
   ReviewInputSchema,
@@ -133,6 +134,18 @@ export function makeApp(deps: AppDeps) {
     const topicParam = c.req.query('topic');
     const topic = topicParam ? TopicSchema.parse(topicParam) : undefined;
     return c.json({ success: true, today, cards: await deps.repo.due(today, topic) });
+  });
+
+  // Behind the bearer token, so only the owner can see the connector URL (it contains MCP_URL_KEY).
+  app.get('/connector', (c) => {
+    const key = deps.mcpKey ?? '';
+    const info: ConnectorInfo =
+      key.length >= MIN_MCP_KEY_LENGTH
+        ? { success: true, enabled: true, url: `${new URL(c.req.url).origin}/api/mcp/${key}` }
+        : { success: true, enabled: false, reason: key ? 'too_short' : 'missing', minLength: MIN_MCP_KEY_LENGTH };
+    // The URL is a credential: keep it out of shared caches.
+    c.header('Cache-Control', 'no-store');
+    return c.json(info);
   });
 
   app.get('/cards', async (c) => {

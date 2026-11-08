@@ -8,6 +8,7 @@ You ask a chat app (Claude.ai, ChatGPT, Claude Desktop, Cursor…) about a phras
 - **Speaking** — 10-second prep, 60-second recording, playback. Audio stays in your browser (IndexedDB, last 3 per card)
 - **Warm-up** — go through one IELTS topic outside the schedule, without changing it
 - **Library** — add, edit and delete cards by hand, with a live preview of the blanks
+- **Connect** — shows your chat-app connector URL, tests it, and walks you through adding it to Claude, ChatGPT or Claude Code
 - **Two ways in for chat apps** — a hosted MCP endpoint for chat-app connectors, and an npm package for desktop apps and coding agents
 - **Self-hosted** — one learner per deployment, free tier, no paid AI API
 
@@ -76,7 +77,27 @@ To deploy without the browser login (for example from CI), set `CLOUDFLARE_API_T
 
 `preview_database_id` in `wrangler.jsonc` is not a Cloudflare id. It only names the local database that `wrangler dev` uses.
 
-Then add a custom domain to the Worker in the Cloudflare dashboard. You can also connect the repo with **Workers Builds** (root directory `apps/api`) so each push deploys.
+Then add a custom domain to the Worker in the Cloudflare dashboard.
+
+### Deploy on every push (Workers Builds)
+
+After the first deploy above (it creates the Worker, the database and the secrets), Cloudflare can build and deploy each push to `main` for you:
+
+1. In the Cloudflare dashboard, open **Workers & Pages → collo-pro → Settings → Build** and click **Connect**. Pick **GitHub**, install the Cloudflare app on your account, and give it access to the `collo-pro` repository (private repos are fine).
+2. Use these settings:
+
+   | Setting                 | Value                                         |
+   | ----------------------- | --------------------------------------------- |
+   | Branch                  | `main`                                        |
+   | Root directory          | leave empty (the repo root)                   |
+   | Build command           | `pnpm install --frozen-lockfile`              |
+   | Deploy command          | `pnpm deploy:ci`                              |
+   | Non-production branches | turn builds off                               |
+
+   `pnpm deploy:ci` applies any new database migrations, then builds the web app and deploys the Worker.
+3. Save. Cloudflare starts a first build; open it to watch the log. From then on, every push to `main` deploys, and each build shows up as a check on the commit in GitHub.
+
+If the build can't apply migrations (an authentication error from `d1 migrations apply`), the build's API token lacks D1 access. Create a token from the **Edit Cloudflare Workers** template, add **Account → D1 → Edit**, and select it as the build's API token in the same Build settings. Secrets set with `wrangler secret put` stay in place across builds.
 
 Other learners can use this button to copy the repo into their own Cloudflare account (the GitHub repo must be public for it to work):
 
@@ -113,6 +134,8 @@ Your connector URL is:
 ```
 https://<your-domain>/api/mcp/<MCP_URL_KEY>
 ```
+
+The easiest way to get it: open your deployed app, unlock it, and go to **Connect**. It shows the full URL with a copy button, a **Test connection** button, and setup steps for each chat app.
 
 - **Claude.ai:** Settings → Connectors → Add custom connector. Paste the URL, leave the OAuth fields empty, and save. Then turn the connector on in a chat (the tools menu under the message box).
 - **ChatGPT:** add it as a custom MCP connector (developer mode), with no authentication.
@@ -190,6 +213,7 @@ Every route is under `/api` and needs `Authorization: Bearer <APP_SYNC_SECRET>`,
 | GET    | `/api/cards[?topic=]`                      | All cards, optionally one topic                                                                   |
 | GET    | `/api/cards/:id`                           | One card                                                                                          |
 | POST   | `/api/cards/:id/review`                    | `{ "grade": 0 \| 3 \| 4 \| 5, "today": "YYYY-MM-DD" }` → runs SM-2, returns the new schedule      |
+| GET    | `/api/connector`                           | The connector URL for the Connect page (or why it's off). Needs the bearer token                  |
 | GET    | `/api/health`                              | Liveness check                                                                                    |
 | POST   | `/api/mcp/<MCP_URL_KEY>`                   | MCP Streamable HTTP endpoint (stateless) for chat-app connectors. No bearer token; 404 if off     |
 
