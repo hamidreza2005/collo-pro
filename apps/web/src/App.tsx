@@ -102,7 +102,7 @@ function Shell() {
           </button>
         </nav>
       </header>
-      <main className="flex-1 pt-4 pb-16">
+      <main className="min-w-0 flex-1 pt-4 pb-16">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={location.pathname} variants={page} initial="initial" animate="animate" exit="exit">
             {/* Pinning the location keeps the old page rendered while it animates out. */}

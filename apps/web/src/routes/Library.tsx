@@ -10,10 +10,13 @@ import { useAsync } from '../lib/useAsync.ts';
 import { useHotkeys } from '../lib/useHotkeys.ts';
 import type { LibraryFlash } from './CardEditor.tsx';
 
+const PAGE_SIZE = 20;
+
 export function Library() {
   const [params, setParams] = useSearchParams();
   const topicParam = params.get('topic');
   const topic = IELTS_TOPICS.find((t) => t === topicParam);
+  const requestedPage = Number.parseInt(params.get('page') ?? '', 10);
   const [state, reload] = useAsync(() => api.list(topic), [topic]);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const navigate = useNavigate();
@@ -37,7 +40,19 @@ export function Library() {
     setRemoved((r) => new Set(r).add(card.id));
   }
 
-  const cards = state.status === 'ready' ? state.data.filter((c) => !removed.has(c.id)) : [];
+  const allCards = state.status === 'ready' ? state.data.filter((c) => !removed.has(c.id)) : [];
+  const pageCount = Math.max(1, Math.ceil(allCards.length / PAGE_SIZE));
+  // Clamp so a stale ?page=9 or deleting the last row of the last page still lands somewhere valid.
+  const page = Math.min(Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1), pageCount);
+  const cards = allCards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  function goToPage(next: number) {
+    const q: Record<string, string> = {};
+    if (topic) q.topic = topic;
+    if (next > 1) q.page = String(next);
+    setParams(q);
+    window.scrollTo({ top: 0 });
+  }
 
   return (
     <div className="space-y-5">
@@ -87,7 +102,7 @@ export function Library() {
 
       {state.status === 'loading' && <Loading />}
       {state.status === 'error' && <ErrorNotice error={state.error} onRetry={reload} />}
-      {state.status === 'ready' && cards.length === 0 && (
+      {state.status === 'ready' && allCards.length === 0 && (
         <Notice title={topic ? `No cards in ${topic}` : 'No cards yet'}>
           <p>
             Save phrases from your AI chat, or{' '}
@@ -100,6 +115,7 @@ export function Library() {
       )}
       {cards.length > 0 && (
         <motion.ul
+          key={`${topic ?? 'all'}-${page}`}
           variants={staggerList(0.03)}
           initial="initial"
           animate="animate"
@@ -118,7 +134,41 @@ export function Library() {
           </AnimatePresence>
         </motion.ul>
       )}
+      {pageCount > 1 && <Pagination page={page} pageCount={pageCount} total={allCards.length} onChange={goToPage} />}
     </div>
+  );
+}
+
+function Pagination({
+  page,
+  pageCount,
+  total,
+  onChange,
+}: {
+  page: number;
+  pageCount: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  const first = (page - 1) * PAGE_SIZE + 1;
+  const last = Math.min(page * PAGE_SIZE, total);
+  return (
+    <nav aria-label="Pagination" className="flex items-center justify-between gap-3">
+      <p className="text-sm text-stone-500 dark:text-stone-400">
+        {first}–{last} of {total}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          Previous
+        </Button>
+        <span className="text-sm text-stone-600 tabular-nums dark:text-stone-400">
+          {page} / {pageCount}
+        </span>
+        <Button variant="secondary" disabled={page >= pageCount} onClick={() => onChange(page + 1)}>
+          Next
+        </Button>
+      </div>
+    </nav>
   );
 }
 

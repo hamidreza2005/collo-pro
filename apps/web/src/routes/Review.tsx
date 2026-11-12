@@ -48,7 +48,7 @@ export function Review() {
   }
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-4 space-y-2">
         <p className="text-sm text-stone-500 dark:text-stone-400">
           <Ticker value={queue.length} /> due
@@ -117,10 +117,12 @@ function ReviewItem({ card, onGraded }: { card: Card; onGraded: () => void }) {
             exit="exit"
             className="flex items-center justify-between gap-3"
           >
-            <p className="text-sm text-stone-500 dark:text-stone-400">
+            <p className="hidden text-sm text-stone-500 sm:block dark:text-stone-400">
               <Kbd>Enter</Kbd> in a blank or <Kbd>Space</Kbd> to check
             </p>
-            <Button onClick={cloze.reveal}>{cloze.attempted ? 'Check' : 'Reveal'}</Button>
+            <Button onClick={cloze.reveal} className="max-sm:w-full">
+              {cloze.attempted ? 'Check' : 'Reveal'}
+            </Button>
           </motion.div>
         ) : (
           <motion.div
@@ -138,7 +140,7 @@ function ReviewItem({ card, onGraded }: { card: Card; onGraded: () => void }) {
                     variant="secondary"
                     disabled={saving}
                     onClick={() => grade(b.grade)}
-                    className="w-full flex-col !gap-1 py-3 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0"
+                    className="w-full flex-col !gap-1 !px-1 py-3 sm:!px-4 hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0"
                   >
                     <span className={`font-semibold ${b.className}`}>{b.label}</span>
                     <Kbd>{b.key}</Kbd>
@@ -147,7 +149,7 @@ function ReviewItem({ card, onGraded }: { card: Card; onGraded: () => void }) {
               ))}
             </motion.div>
             <div className="flex justify-end">
-              <Button variant="ghost" onClick={speak}>
+              <Button variant="ghost" onClick={speak} className="max-sm:w-full">
                 Practise speaking <Kbd>S</Kbd>
               </Button>
             </div>
