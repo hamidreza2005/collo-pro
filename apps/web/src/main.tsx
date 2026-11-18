@@ -14,3 +14,10 @@ createRoot(root).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Lets phones install the app and open it offline. Production only, so `pnpm dev` never serves stale files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}

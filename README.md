@@ -125,6 +125,15 @@ Each deployment has its own database. If one database must serve both hosts, use
 - Build the web app with `VITE_API_URL=https://api.yourdomain.com` and deploy `apps/web/dist` (for example to Cloudflare Pages). Add the API origin to `connect-src` in `apps/web/public/_headers`.
 - Deploy the API Worker and set `ALLOWED_ORIGIN=https://app.yourdomain.com` (a Worker variable), which turns on CORS for that origin only.
 
+## Install on your phone (PWA)
+
+The web app is installable, so it gets its own icon and opens full screen. Open your deployment's URL on your phone (it must be HTTPS, which Cloudflare and Vercel give you), then:
+
+- **Android (Chrome):** menu (⋮) → **Install app** (or **Add to Home screen**).
+- **iPhone / iPad (Safari):** Share button → **Add to Home Screen**.
+
+The app shell is cached, so the installed app opens even with no connection. Cards and reviews still need the network, because `/api/*` is never cached. The service worker lives in `apps/web/public/sw.js`; change `VERSION` there to clear old caches.
+
 ## Connect your chat app
 
 ### Chat apps with connectors (Claude.ai, ChatGPT)
