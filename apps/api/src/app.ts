@@ -1,17 +1,29 @@
 import {
+  ActivityInputSchema,
   addDays,
   applySm2,
   BulkInputSchema,
+  buildCalendar,
   bulkResponse,
   CardInputSchema,
   type CardRepo,
   CardUpdateSchema,
   type ConnectorInfo,
   DateSchema,
+  type NewActivity,
+  type ProgressRepo,
+  type ProgressResponse,
+  PushSubscriptionSchema,
+  PushUnsubscribeSchema,
   prepareBulk,
+  type ReminderPlan,
   ReviewInputSchema,
   type SaveCardResponse,
+  type SettingsResponse,
+  SettingsSchema,
+  type TodayProgress,
   TopicSchema,
+  todayOf,
   utcToday,
 } from '@collo-pro/core';
 import { createCardServer } from '@collo-pro/mcp-tool';
@@ -23,9 +35,15 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { timingSafeEqual } from 'hono/utils/buffer';
 import { ConflictError, handleError, handleNotFound, NotFoundError } from './errors.ts';
+import { getVapidKeys, KEYS, loadSettings, sendToAll, summarize } from './progress.ts';
 
 export interface AppDeps {
   repo: CardRepo;
+  progress: ProgressRepo;
+  /** True where a scheduler runs the reminder tick (the Cloudflare cron trigger). */
+  remindersAvailable?: boolean;
+  /** For tests: replaces fetch when talking to push services. */
+  pushFetch?: typeof fetch;
   secret: string;
   /** Set only for a split deployment where the web app runs on another origin. */
   allowedOrigin?: string;
@@ -100,6 +118,13 @@ export function makeApp(deps: AppDeps) {
     await server.connect(transport);
     return transport.handleRequest(c.req.raw);
   });
+
+  /** Logs practice and returns today's progress, with the goal snapshotted for later. */
+  async function logActivity(a: Omit<NewActivity, 'goal'>): Promise<TodayProgress> {
+    const settings = await loadSettings(deps.progress);
+    await deps.progress.logActivity({ ...a, goal: settings.dailyGoal });
+    return todayOf(await summarize(deps.progress, a.day, settings.dailyGoal));
+  }
 
   if (!deps.secret) throw new Error('APP_SYNC_SECRET is not set');
   app.use('*', bearerAuth({ token: deps.secret }));
@@ -181,7 +206,75 @@ export function makeApp(deps: AppDeps) {
     if (!card) throw new NotFoundError(`Card ${id} not found`);
     const update = applySm2(card, grade, today);
     await deps.repo.saveReview(id, update);
-    return c.json({ success: true, cardId: id, schedule: update });
+    const progress = await logActivity({ cardId: id, kind: 'review', grade, day: today });
+    return c.json({ success: true, cardId: id, schedule: update, today: progress });
+  });
+
+  // Warm-up cards and speaking takes count toward the daily goal without touching the schedule.
+  app.post('/activity', async (c) => {
+    const { cardId, kind, today } = ActivityInputSchema.parse(await c.req.json());
+    return c.json({ success: true, today: await logActivity({ cardId, kind, day: today }) });
+  });
+
+  app.get('/progress', async (c) => {
+    const today = DateSchema.parse(c.req.query('today') ?? utcToday());
+    const settings = await loadSettings(deps.progress);
+    const activity = await deps.progress.activityByDay();
+    const summary = await summarize(deps.progress, today, settings.dailyGoal);
+    const body: ProgressResponse = {
+      success: true,
+      today: todayOf(summary),
+      longest: summary.longest,
+      totalCards: await deps.progress.totalCards(),
+      calendar: buildCalendar(summary, activity),
+    };
+    return c.json(body);
+  });
+
+  const settingsBody = async (): Promise<SettingsResponse> => ({
+    success: true,
+    settings: await loadSettings(deps.progress),
+    remindersAvailable: deps.remindersAvailable ?? false,
+    devices: (await deps.progress.listSubscriptions()).length,
+  });
+
+  app.get('/settings', async (c) => c.json(await settingsBody()));
+
+  app.put('/settings', async (c) => {
+    const settings = SettingsSchema.parse(await c.req.json());
+    await deps.progress.setValue(KEYS.settings, settings);
+    // A new window or timezone takes effect today, unless today's reminder already went out.
+    const plan = await deps.progress.getValue<ReminderPlan>(KEYS.reminderPlan);
+    if (plan && !plan.sent) await deps.progress.setValue(KEYS.reminderPlan, null);
+    return c.json(await settingsBody());
+  });
+
+  app.get('/push/key', async (c) => {
+    const keys = await getVapidKeys(deps.progress, new URL(c.req.url).origin);
+    return c.json({ success: true, publicKey: keys.publicKey });
+  });
+
+  app.post('/push/subscriptions', async (c) => {
+    const { endpoint, keys } = PushSubscriptionSchema.parse(await c.req.json());
+    await deps.progress.addSubscription({ endpoint, p256dh: keys.p256dh, auth: keys.auth });
+    return c.json(await settingsBody(), 201);
+  });
+
+  app.delete('/push/subscriptions', async (c) => {
+    const { endpoint } = PushUnsubscribeSchema.parse(await c.req.json());
+    await deps.progress.removeSubscription(endpoint);
+    return c.json(await settingsBody());
+  });
+
+  app.post('/push/test', async (c) => {
+    const keys = await getVapidKeys(deps.progress, new URL(c.req.url).origin);
+    const result = await sendToAll(
+      deps.progress,
+      keys,
+      { title: 'Reminders are on 🔔', body: 'This is what your daily nudge will look like.', url: '/', tag: 'test' },
+      deps.pushFetch,
+    );
+    return c.json({ success: true, ...result });
   });
 
   return app;

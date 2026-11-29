@@ -17,3 +17,13 @@
 kbd {
   @apply rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono text-[0.7rem] text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300;
 }
+
+/* Heatmap day saved by a streak freeze: ice blue with stripes, so it isn't told apart by color alone. */
+.frozen-cell {
+  background: repeating-linear-gradient(135deg, var(--color-sky-300) 0 2px, var(--color-sky-100) 2px 4px);
+}
+@media (prefers-color-scheme: dark) {
+  .frozen-cell {
+    background: repeating-linear-gradient(135deg, var(--color-sky-400) 0 2px, var(--color-sky-900) 2px 4px);
+  }
+}

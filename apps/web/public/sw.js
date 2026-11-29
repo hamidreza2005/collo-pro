@@ -1,7 +1,7 @@
 // collo-pro service worker: caches the app shell so the installed app opens offline.
 // /api/* is never cached (authenticated, always needs the network).
 // Bump VERSION to drop old caches.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `collo-shell-${VERSION}`;
 const ASSET_CACHE = `collo-assets-${VERSION}`;
 
@@ -91,4 +91,37 @@ self.addEventListener('fetch', (event) => {
       ),
     );
   }
+});
+
+// Daily reminders sent by the server's cron (see apps/api/src/progress.ts).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'collo-pro', {
+      body: data.body || 'Time to practise your phrases.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag || 'collo-pro',
+      data: { url: data.url || '/' },
+    }),
+  );
+});
+
+// Tapping the notification focuses an open window (without reloading it, so a session in progress is kept),
+// or opens the app.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) return open.focus();
+      return self.clients.openWindow(url);
+    }),
+  );
 });

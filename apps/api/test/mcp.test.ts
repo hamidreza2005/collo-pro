@@ -17,9 +17,10 @@ const card = {
 
 /** Pass null for a deployment with no MCP_URL_KEY. */
 async function setup(mcpKey: string | null = KEY) {
-  const { repo } = await makeTestRepo();
+  const { repo, progress } = await makeTestRepo();
   const app = makeApp({
     repo,
+    progress,
     secret: 'secret',
     mcpKey: mcpKey ?? undefined,
     mcpValidator: new CfWorkerJsonSchemaValidator(),

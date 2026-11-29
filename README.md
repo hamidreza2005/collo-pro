@@ -8,6 +8,8 @@ You ask a chat app (Claude.ai, ChatGPT, Claude Desktop, Cursor…) about a phras
 - **Speaking** — 10-second prep, 60-second recording, playback. Audio stays in your browser (IndexedDB, last 3 per card)
 - **Warm-up** — go through one IELTS topic outside the schedule, without changing it
 - **Library** — add, edit and delete cards by hand, with a live preview of the blanks
+- **Streaks** — a daily goal (10 words by default), a 🔥 streak, streak freezes and a 6-month heatmap on the Progress page
+- **Daily reminder** — one push notification a day at a random time in your window (1 pm–10 pm by default), skipped once the goal is done
 - **Connect** — shows your chat-app connector URL, tests it, and walks you through adding it to Claude, ChatGPT or Claude Code
 - **Two ways in for chat apps** — a hosted MCP endpoint for chat-app connectors, and an npm package for desktop apps and coding agents
 - **Self-hosted** — one learner per deployment, free tier, no paid AI API
@@ -134,6 +136,20 @@ The web app is installable, so it gets its own icon and opens full screen. Open 
 
 The app shell is cached, so the installed app opens even with no connection. Cards and reviews still need the network, because `/api/*` is never cached. The service worker lives in `apps/web/public/sw.js`; change `VERSION` there to clear old caches.
 
+## Streaks and reminders
+
+**Daily goal.** Each distinct card you practise counts once per day: a graded review, a checked warm-up card or a speaking take. The default goal is 10; change it on the Progress page (tap 🔥 in the header). Changing the goal doesn't rewrite past days, because each practice row stores the goal at the time.
+
+**Streak.** Days in a row with the goal met. Today only counts once it's met, and an unfinished today never breaks the streak. Every 7 goal days in a row earn a **streak freeze** (you can save up to 2). A missed day uses a freeze instead of resetting the streak. The logic is `computeStreak` in `packages/core/src/progress.ts`.
+
+**Reminders** (Cloudflare only). On the Progress page, press **Turn on reminders** and allow notifications. Every day the server picks a random minute inside your window, in your time zone (taken from the browser), and sends one notification then. If the goal is already done, it stays quiet. How it works:
+
+- A Cron Trigger (`*/15 * * * *` in `wrangler.jsonc`) runs `runReminderTick` in `apps/api/src/progress.ts`, so the reminder arrives up to 15 minutes after its planned minute.
+- Push is sent with Web Push (VAPID + `aes128gcm`), written with WebCrypto in `apps/api/src/webpush.ts`, with no library and no paid service.
+- There is nothing to configure: the VAPID key pair is created on first use and stored in the database. If you reset the database, turn reminders off and on again on each device.
+- **iPhone/iPad:** push only works in the installed app (iOS 16.4+). Add it to the Home Screen first, open it from there, then turn reminders on.
+- **Vercel:** reminders are off there, because Vercel's free cron runs only once a day. Streaks and the goal still work.
+
 ## Connect your chat app
 
 ### Chat apps with connectors (Claude.ai, ChatGPT)
@@ -221,7 +237,15 @@ Every route is under `/api` and needs `Authorization: Bearer <APP_SYNC_SECRET>`,
 | GET    | `/api/cards/due?today=YYYY-MM-DD[&topic=]` | Cards due on or before `today`, oldest first                                                      |
 | GET    | `/api/cards[?topic=]`                      | All cards, optionally one topic                                                                   |
 | GET    | `/api/cards/:id`                           | One card                                                                                          |
-| POST   | `/api/cards/:id/review`                    | `{ "grade": 0 \| 3 \| 4 \| 5, "today": "YYYY-MM-DD" }` → runs SM-2, returns the new schedule      |
+| POST   | `/api/cards/:id/review`                    | `{ "grade": 0 \| 3 \| 4 \| 5, "today": "YYYY-MM-DD" }` → runs SM-2, returns the new schedule and today's progress |
+| POST   | `/api/activity`                            | `{ "cardId", "kind": "warmup" \| "speak", "today" }`: counts practice toward the daily goal          |
+| GET    | `/api/progress?today=YYYY-MM-DD`           | Today's goal and streak, longest streak, freezes and a 182-day calendar                           |
+| GET    | `/api/settings`                            | Daily goal, time zone and reminder window, plus whether reminders work on this host                |
+| PUT    | `/api/settings`                            | Replace those settings                                                                            |
+| GET    | `/api/push/key`                            | The VAPID public key (created on first call)                                                      |
+| POST   | `/api/push/subscriptions`                  | Register a device: the browser's `PushSubscription.toJSON()`                                      |
+| DELETE | `/api/push/subscriptions`                  | `{ "endpoint" }`: forget a device                                                                 |
+| POST   | `/api/push/test`                           | Send a test notification to every registered device                                               |
 | GET    | `/api/connector`                           | The connector URL for the Connect page (or why it's off). Needs the bearer token                  |
 | GET    | `/api/health`                              | Liveness check                                                                                    |
 | POST   | `/api/mcp/<MCP_URL_KEY>`                   | MCP Streamable HTTP endpoint (stateless) for chat-app connectors. No bearer token; 404 if off     |
@@ -236,6 +260,7 @@ Errors: `{ "success": false, "error": "<code>", "message": "<text>" }` with 400,
 - The web app keeps the secret in `localStorage`. A strict Content-Security-Policy (no inline scripts, `connect-src 'self'`) is sent by both hosts.
 - On Cloudflare, `/api/*` is rate-limited to 60 requests per minute per IP.
 - Recordings never leave the device.
+- The VAPID private key for push lives in the database next to your cards. Notifications are end-to-end encrypted to each device, so the push services (Google, Apple, Mozilla) can't read them.
 
 ## Access note
 

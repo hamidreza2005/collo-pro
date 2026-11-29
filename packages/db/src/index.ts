@@ -1,2 +1,3 @@
+export { makeProgressRepo } from './progress-repo.ts';
 export { makeDrizzleRepo, type SqliteDb } from './repo.ts';
-export { type CardRow, cards } from './schema.ts';
+export { activity, type CardRow, cards, kv, pushSubscriptions } from './schema.ts';

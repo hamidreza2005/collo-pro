@@ -1,3 +1,4 @@
+import type { DayActivity, NewActivity } from './progress.ts';
 import type { Card, NewCard } from './schema.ts';
 import type { SrsUpdate } from './sm2.ts';
 import type { IeltsTopic } from './topics.ts';
@@ -29,4 +30,26 @@ export interface CardRepo {
   list(topic?: IeltsTopic): Promise<Card[]>;
   get(id: string): Promise<Card | null>;
   saveReview(id: string, update: SrsUpdate): Promise<void>;
+}
+
+export interface PushSubscriptionRecord {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+/** Practice history, settings and push subscriptions. One learner per deployment, so no user ids. */
+export interface ProgressRepo {
+  logActivity(activity: NewActivity): Promise<void>;
+  /** Every day with practice, any order. */
+  activityByDay(): Promise<DayActivity[]>;
+  /** Cards for one day, without loading the whole history. */
+  cardsOnDay(day: string): Promise<number>;
+  totalCards(): Promise<number>;
+  /** Small JSON values by key: settings, reminder plan, VAPID keys. */
+  getValue<T>(key: string): Promise<T | null>;
+  setValue(key: string, value: unknown): Promise<void>;
+  listSubscriptions(): Promise<PushSubscriptionRecord[]>;
+  addSubscription(sub: PushSubscriptionRecord): Promise<void>;
+  removeSubscription(endpoint: string): Promise<void>;
 }

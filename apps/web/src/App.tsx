@@ -2,11 +2,13 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { setSecret, useSecret } from './auth.ts';
+import { GoalToast, StreakChip } from './components/Streak.tsx';
 import { Notice } from './components/ui.tsx';
 import { page, SPRING } from './lib/motion.ts';
 import { EditCardPage, NewCardPage } from './routes/CardEditor.tsx';
 import { Connect } from './routes/Connect.tsx';
 import { Library } from './routes/Library.tsx';
+import { Progress } from './routes/Progress.tsx';
 import { Review } from './routes/Review.tsx';
 import { Speak } from './routes/Speak.tsx';
 import { Unlock } from './routes/Unlock.tsx';
@@ -38,7 +40,7 @@ function NavItem({ to, end, children }: { to: string; end?: boolean; children: R
       to={to}
       end={end}
       className={({ isActive }) =>
-        `relative rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 sm:px-3 ${
+        `relative rounded-md px-1 py-1.5 text-[0.8rem] font-medium min-[360px]:px-1.5 min-[360px]:text-sm whitespace-nowrap transition-colors duration-200 sm:px-3 ${
           isActive
             ? 'text-stone-900 dark:text-stone-100'
             : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
@@ -67,16 +69,18 @@ function Shell() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 sm:px-6">
       <header className="flex items-center justify-between gap-2 py-4">
-        <NavLink to="/" aria-label="collo-pro home" className="group flex shrink-0 items-center gap-2">
-          {/* Phones show only the icon so all the tabs fit. */}
-          <img src="/favicon.svg" alt="" className="size-7 rounded-md sm:hidden" />
-          <span className="hidden font-semibold tracking-tight whitespace-nowrap sm:inline">
-            collo
-            <span className="text-indigo-600 transition-colors duration-300 group-hover:text-indigo-500 dark:text-indigo-400">
-              -pro
+        {/* Phones show the streak in place of the logo so all the tabs fit. */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <NavLink to="/" aria-label="collo-pro home" className="group hidden shrink-0 items-center gap-2 sm:flex">
+            <span className="font-semibold tracking-tight whitespace-nowrap">
+              collo
+              <span className="text-indigo-600 transition-colors duration-300 group-hover:text-indigo-500 dark:text-indigo-400">
+                -pro
+              </span>
             </span>
-          </span>
-        </NavLink>
+          </NavLink>
+          <StreakChip />
+        </div>
         <nav className="flex min-w-0 items-center gap-0.5">
           <NavItem to="/" end>
             Review
@@ -84,21 +88,14 @@ function Shell() {
           <NavItem to="/warmup">Warm-up</NavItem>
           <NavItem to="/cards">Library</NavItem>
           <NavItem to="/connect">Connect</NavItem>
+          {/* On phones this lives at the bottom of the Progress page, so the tabs fit. */}
           <button
             type="button"
             onClick={() => setSecret(null)}
-            className="ml-0.5 rounded-md px-1.5 py-1.5 text-sm text-stone-500 transition-colors hover:text-stone-900 sm:ml-1 sm:px-2 dark:hover:text-stone-100"
+            className="ml-1 hidden rounded-md px-2 py-1.5 text-sm text-stone-500 transition-colors hover:text-stone-900 sm:block dark:hover:text-stone-100"
             title="Forget the secret on this device"
-            aria-label="Lock"
           >
-            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="size-4 sm:hidden">
-              <path
-                fillRule="evenodd"
-                d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span className="hidden sm:inline">Lock</span>
+            Lock
           </button>
         </nav>
       </header>
@@ -115,11 +112,13 @@ function Shell() {
               <Route path="/cards/:id/edit" element={<EditCardPage />} />
               <Route path="/speak/:id" element={<Speak />} />
               <Route path="/connect" element={<Connect />} />
+              <Route path="/progress" element={<Progress />} />
               <Route path="*" element={<Notice title="Page not found" />} />
             </Routes>
           </motion.div>
         </AnimatePresence>
       </main>
+      <GoalToast />
     </div>
   );
 }
