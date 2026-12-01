@@ -1,4 +1,4 @@
-import type { IeltsTopic } from '@collo-pro/core';
+import type { ActivityKind, IeltsTopic } from '@collo-pro/core';
 import { sql } from 'drizzle-orm';
 import { customType, index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
@@ -34,3 +34,37 @@ export const cards = sqliteTable(
 );
 
 export type CardRow = typeof cards.$inferSelect;
+
+/**
+ * One row per practice event: a graded review, a warm-up card or a speaking take.
+ * No foreign key on purpose: deleting a card keeps the days it was practised.
+ */
+export const activity = sqliteTable(
+  'activity',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    cardId: text('card_id').notNull(),
+    kind: text('kind').$type<ActivityKind>().notNull(),
+    grade: integer('grade'),
+    /** The learner's local date, sent by the client. */
+    day: text('day').notNull(),
+    /** The daily goal at the time, so changing the goal later doesn't rewrite past days. */
+    goal: integer('goal').notNull(),
+    createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
+  },
+  (t) => [index('idx_activity_day').on(t.day)],
+);
+
+/** Small JSON values by key: settings, reminder plan, VAPID keys. */
+export const kv = sqliteTable('kv', {
+  key: text('key').primaryKey(),
+  value: text('value', { mode: 'json' }).notNull(),
+  updatedAt: text('updated_at').notNull().default(sql`(datetime('now'))`),
+});
+
+export const pushSubscriptions = sqliteTable('push_subscriptions', {
+  endpoint: text('endpoint').primaryKey(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
+});

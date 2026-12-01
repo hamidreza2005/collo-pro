@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { Button, ErrorNotice, Kbd, Loading } from '../components/ui.tsx';
 import { fadeSwap, SPRING, SPRING_POP } from '../lib/motion.ts';
 import { deleteRecording, listRecordings, MAX_PER_CARD, type Recording, saveRecording } from '../lib/recordings.ts';
+import { logPractice } from '../lib/today.ts';
 import { useAsync } from '../lib/useAsync.ts';
 import { useHotkeys } from '../lib/useHotkeys.ts';
 import { MAX_RECORD_SECONDS, PREP_SECONDS, useRecorder } from '../lib/useRecorder.ts';
@@ -23,6 +24,7 @@ export function Speak() {
   }, [id]);
 
   const recorder = useRecorder(async (take) => {
+    logPractice(id, 'speak');
     try {
       await saveRecording({ cardId: id, ...take });
       setRecordings(await listRecordings(id));

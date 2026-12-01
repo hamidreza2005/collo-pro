@@ -14,8 +14,8 @@ const card = {
 };
 
 async function connect(secret: string) {
-  const { repo } = await makeTestRepo();
-  const app = makeApp({ repo, secret: 'right' });
+  const { repo, progress } = await makeTestRepo();
+  const app = makeApp({ repo, progress, secret: 'right' });
   vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => app.request(new Request(input, init)));
 
   const server = createServer({ apiUrl: 'https://collo.test', secret });

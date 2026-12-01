@@ -19,8 +19,8 @@ const card = {
 const read = (res: Response): Promise<any> => res.json();
 
 async function setup(extra: Partial<Parameters<typeof makeApp>[0]> = {}) {
-  const { repo } = await makeTestRepo();
-  const app = makeApp({ repo, secret: SECRET, ...extra });
+  const { repo, progress } = await makeTestRepo();
+  const app = makeApp({ repo, progress, secret: SECRET, ...extra });
   const post = (path: string, body: unknown, headers: Record<string, string> = json) =>
     app.request(path, { method: 'POST', headers, body: JSON.stringify(body) });
   const get = (path: string, headers: Record<string, string> = auth) => app.request(path, { headers });

@@ -6,6 +6,7 @@ import { api } from '../api.ts';
 import { ClozeCard } from '../components/ClozeCard.tsx';
 import { Button, DoneMark, ErrorNotice, Kbd, Loading, Notice, ProgressBar, Ticker } from '../components/ui.tsx';
 import { deckCard, fadeSwap, riseItem, staggerList } from '../lib/motion.ts';
+import { setToday, useToday } from '../lib/today.ts';
 import { useAsync } from '../lib/useAsync.ts';
 import { useCloze } from '../lib/useCloze.ts';
 import { useHotkeys } from '../lib/useHotkeys.ts';
@@ -20,6 +21,7 @@ const GRADE_BUTTONS: { key: string; label: string; grade: Grade; className: stri
 export function Review() {
   const [state, reload] = useAsync(() => api.due(), []);
   const [done, setDone] = useState(0);
+  const today = useToday();
 
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'error') return <ErrorNotice error={state.error} onRetry={reload} />;
@@ -32,6 +34,15 @@ export function Review() {
         title={done > 0 ? `All done — ${done} reviewed` : 'Nothing due today'}
         icon={done > 0 ? <DoneMark /> : undefined}
       >
+        {today && !today.met && (
+          <p className="mb-3 font-medium text-stone-800 dark:text-stone-200">
+            {today.goal - today.cards} more word{today.goal - today.cards === 1 ? '' : 's'} for today's goal. A{' '}
+            <Link className="text-indigo-600 underline dark:text-indigo-400" to="/warmup">
+              warm-up
+            </Link>{' '}
+            counts too.
+          </p>
+        )}
         <p>
           Ask your AI chat about a phrase,{' '}
           <Link className="text-indigo-600 underline dark:text-indigo-400" to="/cards/new">
@@ -50,13 +61,20 @@ export function Review() {
   return (
     <div className="min-w-0">
       <div className="mb-4 space-y-2">
-        <p className="text-sm text-stone-500 dark:text-stone-400">
-          <Ticker value={queue.length} /> due
-          {done > 0 && (
-            <>
-              {' · '}
-              <Ticker value={done} /> reviewed
-            </>
+        <p className="flex justify-between gap-2 text-sm text-stone-500 dark:text-stone-400">
+          <span>
+            <Ticker value={queue.length} /> due
+            {done > 0 && (
+              <>
+                {' · '}
+                <Ticker value={done} /> reviewed
+              </>
+            )}
+          </span>
+          {today && (
+            <Link to="/progress" className={today.met ? 'text-emerald-700 dark:text-emerald-400' : 'hover:underline'}>
+              {today.met ? '✓ Goal done' : `Goal ${today.cards}/${today.goal}`}
+            </Link>
           )}
         </p>
         <ProgressBar value={done / state.data.length} />
@@ -81,7 +99,8 @@ function ReviewItem({ card, onGraded }: { card: Card; onGraded: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      await api.review(card.id, g);
+      const res = await api.review(card.id, g);
+      setToday(res.today);
       onGraded();
     } catch (err) {
       setError(err as Error);

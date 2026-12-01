@@ -28,5 +28,7 @@
       "simple": { "limit": 60, "period": 60 }
     }
   ],
+  // Every 15 minutes: sends the daily reminder once its random time has come. Free plan allows this.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

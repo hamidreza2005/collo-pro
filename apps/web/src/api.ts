@@ -5,8 +5,12 @@ import type {
   ConnectorInfo,
   Grade,
   IeltsTopic,
+  ProgressResponse,
   SaveCardResponse,
+  Settings,
+  SettingsResponse,
   SrsUpdate,
+  TodayProgress,
 } from '@collo-pro/core';
 import { localToday } from '@collo-pro/core';
 import { getSecret, setSecret } from './auth.ts';
@@ -68,8 +72,24 @@ export const api = {
     ),
   remove: (id: string) => request<{ cardId: string }>(`/cards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   review: (id: string, grade: Grade) =>
-    request<{ schedule: SrsUpdate }>(`/cards/${encodeURIComponent(id)}/review`, {
+    request<{ schedule: SrsUpdate; today: TodayProgress }>(`/cards/${encodeURIComponent(id)}/review`, {
       method: 'POST',
       body: JSON.stringify({ grade, today: localToday() }),
-    }).then((r) => r.schedule),
+    }),
+  /** Warm-up cards and speaking takes count toward the daily goal. */
+  activity: (cardId: string, kind: 'warmup' | 'speak') =>
+    request<{ today: TodayProgress }>('/activity', {
+      method: 'POST',
+      body: JSON.stringify({ cardId, kind, today: localToday() }),
+    }).then((r) => r.today),
+  progress: () => request<ProgressResponse>(`/progress?today=${localToday()}`),
+  settings: () => request<SettingsResponse>('/settings'),
+  saveSettings: (settings: Settings) =>
+    request<SettingsResponse>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  pushKey: () => request<{ publicKey: string }>('/push/key').then((r) => r.publicKey),
+  subscribe: (subscription: PushSubscriptionJSON) =>
+    request<SettingsResponse>('/push/subscriptions', { method: 'POST', body: JSON.stringify(subscription) }),
+  unsubscribe: (endpoint: string) =>
+    request<SettingsResponse>('/push/subscriptions', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+  testPush: () => request<{ sent: number; gone: number; failed: number }>('/push/test', { method: 'POST' }),
 };

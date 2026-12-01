@@ -1,4 +1,4 @@
-import { makeDrizzleRepo } from '@collo-pro/db';
+import { makeDrizzleRepo, makeProgressRepo } from '@collo-pro/db';
 import { createClient } from '@libsql/client/web';
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/cfworker';
 import { drizzle } from 'drizzle-orm/libsql/web';
@@ -7,16 +7,21 @@ import { makeApp } from './app.ts';
 // Vercel Edge Function: bundled by scripts/build-vercel.mjs.
 let app: ReturnType<typeof makeApp> | undefined;
 
-function getApp() {
-  app ??= makeApp({
-    repo: makeDrizzleRepo(
-      drizzle(createClient({ url: process.env.TURSO_URL ?? '', authToken: process.env.TURSO_TOKEN })),
-    ),
+function makeVercelApp() {
+  const db = drizzle(createClient({ url: process.env.TURSO_URL ?? '', authToken: process.env.TURSO_TOKEN }));
+  return makeApp({
+    repo: makeDrizzleRepo(db),
+    // Reminders need a scheduler that runs often; Vercel's free cron runs once a day, so they are off here.
+    progress: makeProgressRepo(db),
     secret: process.env.APP_SYNC_SECRET ?? '',
     allowedOrigin: process.env.ALLOWED_ORIGIN || undefined,
     mcpKey: process.env.MCP_URL_KEY,
     mcpValidator: new CfWorkerJsonSchemaValidator(),
   });
+}
+
+function getApp() {
+  app ??= makeVercelApp();
   return app;
 }
 

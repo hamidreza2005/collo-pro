@@ -1,11 +1,12 @@
 import { type Card, IELTS_TOPICS, topicFromSlug, topicSlug } from '@collo-pro/core';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.ts';
 import { ClozeCard } from '../components/ClozeCard.tsx';
 import { Button, DoneMark, ErrorNotice, Kbd, Loading, Notice, ProgressBar, Ticker } from '../components/ui.tsx';
 import { deckCard, fadeSwap, riseItem, staggerList } from '../lib/motion.ts';
+import { logPractice } from '../lib/today.ts';
 import { useAsync } from '../lib/useAsync.ts';
 import { useCloze } from '../lib/useCloze.ts';
 import { useHotkeys } from '../lib/useHotkeys.ts';
@@ -130,6 +131,10 @@ function WarmupItem({ card, onNext }: { card: Card; onNext: () => void }) {
   const navigate = useNavigate();
   // Off while the card animates out, so pressing Space twice can't skip a card.
   const isPresent = useIsPresent();
+  // Checking a card counts toward the daily goal (the schedule is still left alone).
+  useEffect(() => {
+    if (cloze.revealed) logPractice(card.id, 'warmup');
+  }, [cloze.revealed, card.id]);
   useHotkeys(
     cloze.revealed
       ? { Space: onNext, Enter: onNext, ArrowRight: onNext, s: () => navigate(`/speak/${card.id}`) }
